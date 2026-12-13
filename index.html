@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AN</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cairo@5.0.18/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cairo@5.0.18/700.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cairo@5.0.18/800.css">
+<script src="chart.js"></script>
+<style>
+:root{--bg:#f7f3ec;--s1:#ffffff;--s2:#f1ebe1;--ln:#e5dccd;--tx:#2b2118;--mu:#8a7a66;--ac:#B08D57;--ac2:#8C6A3F;--on:#ffffff;--soft:rgba(176,141,87,.12);--r:14px;--dn:#ff5d6c;--ok:#2fd17a}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Cairo,system-ui,sans-serif;background:var(--bg);color:var(--tx);font-size:14px}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none}
+.app{display:flex;min-height:100vh}
+aside{width:240px;background:var(--s1);border-left:1px solid var(--ln);padding:18px 12px;position:sticky;top:0;height:100vh;flex-shrink:0;overflow:auto}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 16px;border-bottom:1px solid var(--ln);margin-bottom:12px}
+.logo{width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,var(--ac),var(--ac2));display:grid;place-items:center;font-weight:800;font-size:14px;color:var(--on);letter-spacing:.5px}
+.brand b{font-size:16px;display:block}.brand small{color:var(--mu);font-size:11px}
+nav button{display:flex;gap:10px;width:100%;padding:10px 12px;border-radius:10px;color:var(--mu);font-weight:700;margin-bottom:2px}
+nav button:hover{background:var(--s2);color:var(--tx)}nav button.on{background:var(--soft);color:var(--ac)}
+.demo{margin-top:16px;padding:12px;border-radius:12px;background:var(--soft);border:1px dashed var(--ac);font-size:12px;line-height:1.7}
+main{flex:1;padding:22px 26px;min-width:0}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;gap:10px;flex-wrap:wrap}
+.top h1{font-size:22px;font-weight:800;display:inline}.top p{color:var(--mu);font-size:13px}
+.pill{padding:7px 14px;border-radius:30px;background:var(--s2);border:1px solid var(--ln);font-size:12px;color:var(--mu)}
+.grid{display:grid;gap:14px;margin-bottom:14px}.g4{grid-template-columns:repeat(4,1fr)}.g2{grid-template-columns:3fr 2fr}
+.card{background:var(--s1);border:1px solid var(--ln);border-radius:var(--r);padding:16px;overflow:auto}
+.kpi small{color:var(--mu);font-size:12px}.kpi b{display:block;font-size:22px;font-weight:800;margin-top:4px;color:var(--ac)}.kpi span{font-size:12px;color:var(--ok)}
+h3{font-size:15px;margin-bottom:12px;font-weight:800;display:flex;justify-content:space-between;align-items:center}
+table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;text-align:right;border-bottom:1px solid var(--ln);font-size:13px;white-space:nowrap}th{color:var(--mu);font-size:12px}
+.tag{padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700}.r{background:rgba(255,93,108,.15);color:var(--dn)}.y{background:rgba(245,170,40,.18);color:#e8a317}.g{background:rgba(47,209,122,.15);color:var(--ok)}.b{background:var(--soft);color:var(--ac)}
+.bar{height:8px;background:var(--s2);border-radius:5px;min-width:110px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--ac2),var(--ac));border-radius:5px}
+.btn{display:inline-flex;gap:6px;padding:8px 14px;border-radius:10px;background:var(--ac);color:var(--on);font-weight:700;font-size:13px}
+.hint{background:var(--soft);border:1px dashed var(--ac);border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:13px;line-height:1.8}
+.view{display:none}.view.on{display:block;animation:f .3s}@keyframes f{from{opacity:0;transform:translateY(8px)}}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:20;display:none;place-items:center}.ov.on{display:grid}
+.box{background:var(--s1);border:1px solid var(--ac);border-radius:18px;width:min(460px,92vw);padding:22px}
+.box h2{font-size:19px;margin-bottom:10px;text-align:center}.box p{color:var(--mu);line-height:1.9;text-align:center}
+.box label{display:block;font-size:12px;color:var(--mu);margin:8px 0 4px}.box input,.box select{width:100%;background:var(--s2);border:1px solid var(--ln);border-radius:10px;padding:9px 12px}
+.ic{font-size:44px;text-align:center}.dots{display:flex;gap:6px;justify-content:center;margin:14px 0}.dots i{width:8px;height:8px;border-radius:50%;background:var(--ln)}.dots i.on{background:var(--ac);width:22px;border-radius:5px}
+.row{display:flex;gap:8px;justify-content:center;margin-top:12px}.btn.s{background:var(--s2);color:var(--tx);border:1px solid var(--ln)}
+.toast{position:fixed;bottom:20px;left:20px;background:var(--ac);color:var(--on);padding:12px 18px;border-radius:10px;font-weight:800;display:none;z-index:30}
+.mb{display:none}
+@media(max-width:900px){aside{position:fixed;right:-250px;z-index:15;transition:.25s}aside.on{right:0}.mb{display:inline-flex}.g4{grid-template-columns:1fr 1fr}.g2{grid-template-columns:1fr}main{padding:14px}}
+</style></head>
+<body>
+<div class="app"><aside id="side"><div class="brand"><div class="logo" id="lg"></div><div><b id="bn"></b><small id="bs"></small></div></div><nav id="nav"></nav><div class="demo" id="demo"></div></aside>
+<main><div class="top"><div><button class="btn s mb" onclick="side.classList.toggle('on')">☰</button> <h1 id="ttl"></h1><p id="dt"></p></div><span class="pill" id="usr"></span></div><div id="views"></div></main></div>
+<div class="ov on" id="tour"><div class="box"><div class="ic" id="tic"></div><h2 id="th"></h2><p id="tp"></p><div class="dots" id="td"></div><div class="row"><button class="btn s" onclick="endT()">تخطّي</button><button class="btn" id="tn" onclick="nT()">التالي ←</button></div></div></div>
+<div class="ov" id="fm"><div class="box"><h2 id="fh"></h2><div id="ff"></div><div class="row"><button class="btn s" onclick="fm.classList.remove('on')">إلغاء</button><button class="btn" onclick="saveF()">حفظ ✔</button></div></div></div>
+<div class="toast" id="tst"></div>
+<script>
+const C={
+title:'AN Furniture | نظام إدارة معرض الأثاث — نسخة تجريبية',logo:'AN',name:'AN Furniture',sub:'نظام إدارة معرض الأثاث',user:'🛋️ نورة — مديرة المعرض',
+demo:'✨ <b>نسخة تجريبية</b><br>كل البيانات تجريبية. جرّب تسجل طلب تفصيل أو بيع أو قسط.<br><b>نظام من نسق — 93332901</b>',
+tour:[['🛋️','أهلًا في نظام AN Furniture','نظام يدير المعرض كامل: البيع، طلبات التفصيل، التوصيل والتركيب، الأقساط والمخزون.'],
+['🧾','بيع وعربون','فاتورة البيع، العربون، والمتبقي — والنظام يذكّرك مين باقي عليه.'],
+['✂️','طلبات التفصيل','كل طلب بمقاساته وقماشه وموعد تسليمه، وتعرف وين وصل بالورشة.'],
+['🚚','التوصيل والتركيب','جدول يومي للسواقين والفنيين، والعميل يوصله تأكيد بالواتساب.'],
+['📊','أرباحك وأكثر قطعة تبيع','تقارير بالمبيعات والأقسام والموظفين.<br><b>جرّب الحين: اضغط "+" وسجّل طلب 👇</b>']],
+views:[
+{t:'لوحة التحكم',ic:'📊',hint:'👋 <b>المعرض بنظرة وحدة:</b> مبيعات اليوم، الطلبات اللي لازم تتسلم، التوصيلات، والأقساط المستحقة.',
+kpis:[['مبيعات اليوم','2,486 ر.ع','▲ 18% عن أمس'],['مبيعات الشهر','38,920 ر.ع','▲ 11%'],['طلبات تفصيل جارية','23','6 تسليمها هالأسبوع','color:#e8a317'],['أقساط مستحقة','4,760 ر.ع','12 عميل','color:var(--dn)']],
+chart:{title:'المبيعات حسب القسم (ر.ع) — ديسمبر',cfg:{type:'bar',data:{labels:['كنب ومجالس','غرف نوم','سفرة','ستائر','سجاد','ديكور'],datasets:[{data:[14200,11800,5400,3600,2300,1620],backgroundColor:['#B08D57','#8C6A3F','#D4B483','#6B4F2C','#C9A66B','#A3865A'],borderRadius:6}]},options:{plugins:{legend:{display:false}}}}},
+side:{title:'🗓️ مهام اليوم',html:`<div class="hint" style="border-style:solid">🚚 <b>4 توصيلات</b> — أولها 9 الصبح (مجلس عربي — الخوض)</div><div class="hint" style="border-style:solid">✂️ طلب #T-118 <b>جاهز من الورشة</b> — اتصل بالعميل</div><div class="hint" style="border-style:solid">💳 <b>3 أقساط</b> تستحق اليوم بقيمة 410 ر.ع</div><div class="hint" style="border-style:solid">📦 كنب "ميلانو" رمادي: <b>باقي قطعتين</b></div>`},
+tables:[{title:'آخر المبيعات',cols:['الفاتورة','العميل','المنتج','المبلغ','الدفع','الموظف'],rows:[['#INV-2291','أم فهد','طقم كنب ميلانو 7 مقاعد','1,250 ر.ع','عربون 400','سارة'],['#INV-2290','سالم الحارثي','غرفة نوم كلاسيك كاملة','1,890 ر.ع','أقساط 6 شهور','علي'],['#INV-2289','مريم البلوشية','ستائر صالة + تركيب','320 ر.ع','بطاقة','سارة'],['#INV-2288','فهد العبري','طاولة سفرة 8 كراسي','640 ر.ع','كاش','نورة']]}]},
+{t:'المنتجات والمعرض',ic:'🛋️',hint:'🛋️ <b>كتالوج المعرض:</b> كل قطعة بسعرها، الكمية بالمعرض والمستودع، والألوان المتوفرة.',
+tables:[{title:'المنتجات',cols:['المنتج','القسم','الألوان','بالمعرض','بالمستودع','السعر','الحالة'],form:{btn:'منتج جديد',ok:'تمت إضافة المنتج للكتالوج',fields:[['اسم المنتج','كنب زاوية "روما"'],['القسم',['كنب ومجالس','غرف نوم','سفرة','ستائر','سجاد','ديكور']],['السعر (ر.ع)','980']],make:v=>['🆕 '+v[0],v[1],'—','0','0',v[2]+' ر.ع','<span class="tag b">جديد</span>']},rows:[
+['🛋️ طقم كنب ميلانو 7 مقاعد','كنب ومجالس','رمادي، بيج','1','1','1,250 ر.ع','<span class="tag r">قارب يخلص</span>'],['🪑 مجلس عربي فاخر','كنب ومجالس','عنابي، ذهبي','2','5','2,400 ر.ع','<span class="tag g">متوفر</span>'],['🛏️ غرفة نوم كلاسيك كاملة','غرف نوم','أبيض، جوزي','1','3','1,890 ر.ع','<span class="tag g">متوفر</span>'],['🛏️ غرفة نوم مودرن','غرف نوم','رمادي','1','2','1,450 ر.ع','<span class="tag g">متوفر</span>'],['🍽️ سفرة 8 كراسي رخام','سفرة','أبيض وذهبي','1','2','640 ر.ع','<span class="tag g">متوفر</span>'],['🪟 ستائر بلاك آوت (م²)','ستائر','12 لون','—','310 م²','14 ر.ع','<span class="tag g">متوفر</span>'],['🧶 سجاد تركي 3×4','سجاد','6 تصاميم','8','14','185 ر.ع','<span class="tag g">متوفر</span>'],['🪞 مرآة ديكور دائرية','ديكور','ذهبي','3','0','95 ر.ع','<span class="tag y">بالمعرض فقط</span>']]}]},
+{t:'طلبات التفصيل',ic:'✂️',hint:'✂️ <b>طلبات التفصيل:</b> كل طلب بمقاساته وقماشه، وين وصل بالورشة، وموعد التسليم — بدون أوراق ضايعة.',
+tables:[{title:'الطلبات الجارية',cols:['الطلب','العميل','القطعة','القماش/اللون','المرحلة','التسليم'],form:{btn:'طلب تفصيل جديد',ok:'تم تسجيل الطلب وإرساله للورشة',fields:[['اسم العميل','حمد السعدي'],['القطعة','مجلس عربي 4×5م'],['القماش/اللون','مخمل كحلي'],['موعد التسليم','2027-01-05']],make:v=>['#T-'+(130+Math.random()*60|0),v[0],v[1],v[2],'<span class="tag b">استلام الطلب</span>',v[3]]},rows:[
+['#T-118','خالد الرواحي','مجلس عربي 5×6م','مخمل عنابي','<span class="tag g">جاهز للتسليم</span>','2026-12-14'],['#T-121','أم سالم','كنب زاوية','كتان بيج','<span class="tag b">التنجيد</span>','2026-12-18'],['#T-122','فندق الصحوة','24 كرسي مطعم','جلد أسود','<span class="tag b">النجارة</span>','2026-12-29'],['#T-124','نوال الكندي','ستائر 6 غرف','شيفون + بلاك آوت','<span class="tag y">بانتظار القماش</span>','2026-12-22'],['#T-126','سعيد المعمري','غرفة نوم أطفال','أبيض','<span class="tag b">الدهان</span>','2027-01-03']]}]},
+{t:'التوصيل والتركيب',ic:'🚚',hint:'🚚 <b>جدول التوصيل:</b> لكل سائق وفني جدوله اليومي، والعميل يوصله تأكيد وموعد بالواتساب تلقائيًا.',
+tables:[{title:'توصيلات اليوم',cols:['الوقت','العميل','المنطقة','القطع','الفريق','الحالة'],form:{btn:'جدولة توصيل',ok:'تمت الجدولة وإرسال تأكيد للعميل بالواتساب',fields:[['العميل','مريم البلوشية'],['المنطقة','العذيبة'],['الوقت','4:00 م']],make:v=>[v[2],v[0],v[1],'—','فريق 2','<span class="tag b">مجدول</span>']},rows:[
+['9:00 ص','خالد الرواحي','الخوض','مجلس عربي','جمال + فريق 1','<span class="tag g">تم التسليم</span>'],['11:30 ص','أم فهد','السيب','طقم كنب ميلانو','جمال + فريق 1','<span class="tag b">في الطريق</span>'],['2:00 م','مريم البلوشية','العذيبة','تركيب ستائر','رضا (فني)','<span class="tag y">مجدول</span>'],['5:00 م','سالم الحارثي','بوشر','غرفة نوم كلاسيك','فريق 2','<span class="tag y">مجدول</span>']]}]},
+{t:'الأقساط والعربون',ic:'💳',hint:'💳 <b>الأقساط:</b> كل عميل بأقساطه، الدفعة الجاية، وتذكير بالواتساب قبل الموعد — ما تحتاج تتصل بأحد.',
+kpis:[['إجمالي الأقساط القائمة','21,340 ر.ع'],['مستحق هالشهر','4,760 ر.ع','','color:#e8a317'],['محصّل هالشهر','3,180 ر.ع','','color:var(--ok)'],['متأخر','620 ر.ع','عميلين','color:var(--dn)']],
+tables:[{title:'الأقساط',cols:['العميل','المشتريات','الإجمالي','المدفوع','المتبقي','القسط القادم','الحالة'],form:{btn:'تسجيل دفعة',ok:'تم تسجيل الدفعة وإرسال إيصال للعميل',fields:[['العميل',['سالم الحارثي','حمد الشكيلي','عائشة الريامية']],['المبلغ (ر.ع)','315']],make:v=>[v[0],'دفعة قسط','—',v[1]+' ر.ع','—','—','<span class="tag g">تم الدفع اليوم</span>']},rows:[
+['سالم الحارثي','غرفة نوم كلاسيك','1,890 ر.ع','400 ر.ع','1,490 ر.ع','10 يناير — 315 ر.ع','<span class="tag g">منتظم</span>'],['حمد الشكيلي','مجلس عربي فاخر','2,400 ر.ع','1,600 ر.ع','800 ر.ع','اليوم — 200 ر.ع','<span class="tag y">مستحق اليوم</span>'],['عائشة الريامية','كنب + سجاد','1,435 ر.ع','615 ر.ع','820 ر.ع','5 ديسمبر — 410 ر.ع','<span class="tag r">متأخر 8 أيام</span>'],['مطعم ليالي','24 كرسي + 6 طاولات','3,900 ر.ع','2,700 ر.ع','1,200 ر.ع','20 ديسمبر — 600 ر.ع','<span class="tag g">منتظم</span>']]}]},
+{t:'الموردين والمشتريات',ic:'📦',hint:'📦 <b>المشتريات:</b> طلبيات الموردين (تركيا، الصين، محلي)، موعد وصول الشحنة، والمستحق لكل مورد.',
+tables:[{title:'الشحنات والطلبيات',cols:['المورد','البلد','الطلبية','القيمة','الوصول المتوقع','الحالة'],rows:[['Bellona','🇹🇷 تركيا','كنب وغرف نوم — حاوية 40','18,600 ر.ع','2027-01-08','<span class="tag b">في البحر</span>'],['Foshan Home','🇨🇳 الصين','سفرة وكراسي','9,400 ر.ع','2027-01-25','<span class="tag y">قيد التصنيع</span>'],['أقمشة الخليج','🇴🇲 محلي','قماش ستائر 400م','2,100 ر.ع','2026-12-16','<span class="tag g">تم الشحن</span>'],['سجاد الشرق','🇮🇷 إيران','سجاد 40 قطعة','3,850 ر.ع','2026-12-30','<span class="tag b">في الطريق</span>']]}]},
+{t:'العملاء',ic:'👥',hint:'👥 <b>ملف لكل عميل:</b> مشترياته، ذوقه، والمناسبات — عشان ترسل له عروض تناسبه بالواتساب.',
+tables:[{title:'أفضل العملاء',cols:['العميل','الجوال','عدد الطلبات','إجمالي المشتريات','آخر زيارة','تصنيف'],rows:[['فندق الصحوة','9xxx 4410','6','11,240 ر.ع','هالأسبوع','<span class="tag b">شركات VIP</span>'],['أم فهد','9xxx 8812','4','3,980 ر.ع','اليوم','<span class="tag g">VIP</span>'],['خالد الرواحي','9xxx 2301','3','3,410 ر.ع','أمس','<span class="tag g">VIP</span>'],['مريم البلوشية','7xxx 1149','2','760 ر.ع','اليوم','<span class="tag y">عادي</span>']]}]},
+{t:'التقارير',ic:'📈',hint:'📈 <b>التقارير:</b> أرباح الشهر، أكثر قطعة تبيع، ومبيعات كل موظف — عشان تعرف وش تطلب ووش توقف.',
+kpis:[['مبيعات 2026','412,800 ر.ع'],['صافي الربح','96,300 ر.ع','▲ 17%','color:var(--ok)'],['أكثر قطعة تبيع','مجلس عربي','64 طلب','font-size:18px'],['أفضل موظف','سارة','52,400 ر.ع','font-size:18px']],
+chart:{title:'المبيعات الشهرية 2026 (ألف ر.ع)',cfg:{type:'line',data:{labels:['ينا','فبر','مار','أبر','ماي','يون','يول','أغس','سبت','أكت','نوف','ديس'],datasets:[{data:[28,26,41,47,31,29,24,27,33,36,44,39],borderColor:'#B08D57',backgroundColor:'rgba(176,141,87,.18)',fill:true,tension:.35}]},options:{plugins:{legend:{display:false}}}}}}]}
+;
+const $=i=>document.getElementById(i);
+function toast(m){const t=$('tst');t.textContent=m;t.style.display='block';clearTimeout(t._);t._=setTimeout(()=>t.style.display='none',2300)}
+$('lg').textContent=C.logo;$('bn').textContent=C.name;$('bs').textContent=C.sub;$('demo').innerHTML=C.demo;$('usr').textContent=C.user;document.title=C.title;
+$('dt').textContent=new Date().toLocaleDateString('ar-OM',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+let charts=[];
+$('nav').innerHTML=C.views.map((v,i)=>`<button data-i="${i}" class="${i?'':'on'}"><i>${v.ic}</i>${v.t}</button>`).join('');
+function tbl(t,vi,ti){return`<div class="card" style="margin-bottom:14px"><h3>${t.title}${t.form?`<button class="btn" onclick="openF(${vi},${ti})">+ ${t.form.btn}</button>`:''}</h3><table><thead><tr>${t.cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody id="tb${vi}_${ti}">${t.rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}
+$('views').innerHTML=C.views.map((v,vi)=>`<section class="view ${vi?'':'on'}" id="v${vi}"><div class="hint">${v.hint}</div>
+${v.kpis?`<div class="grid g4">${v.kpis.map(k=>`<div class="card kpi"><small>${k[0]}</small><b style="${k[3]||''}">${k[1]}</b><span>${k[2]||''}</span></div>`).join('')}</div>`:''}
+${v.chart||v.side?`<div class="grid g2">${v.chart?`<div class="card"><h3>${v.chart.title}</h3><canvas id="ch${vi}" height="120"></canvas></div>`:''}${v.side?`<div class="card"><h3>${v.side.title}</h3>${v.side.html}</div>`:''}</div>`:''}
+${(v.tables||[]).map((t,ti)=>tbl(t,vi,ti)).join('')}</section>`).join('');
+$('nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x==b));document.querySelectorAll('.view').forEach((s,k)=>s.classList.toggle('on',k==i));$('ttl').textContent=C.views[i].t;side.classList.remove('on')};
+$('ttl').textContent=C.views[0].t;
+let F=null;function openF(vi,ti){F=[vi,ti];const f=C.views[vi].tables[ti].form;$('fh').textContent=f.btn;$('ff').innerHTML=f.fields.map((x,k)=>`<label>${x[0]}</label>`+(Array.isArray(x[1])?`<select id="f${k}">${x[1].map(o=>`<option>${o}</option>`).join('')}</select>`:`<input id="f${k}" value="${x[1]}">`)).join('');fm.classList.add('on')}
+function saveF(){const f=C.views[F[0]].tables[F[1]].form;const v=f.fields.map((_,k)=>$('f'+k).value);const row=f.make(v);$('tb'+F[0]+'_'+F[1]).insertAdjacentHTML('afterbegin',`<tr style="background:var(--soft)">${row.map(c=>`<td>${c}</td>`).join('')}</tr>`);fm.classList.remove('on');toast('✔ '+f.ok)}
+const T=C.tour;let ti=0;function dT(){$('tic').textContent=T[ti][0];$('th').textContent=T[ti][1];$('tp').innerHTML=T[ti][2];$('td').innerHTML=T.map((_,i)=>`<i class="${i==ti?'on':''}"></i>`).join('');$('tn').textContent=ti==T.length-1?'ابدأ التجربة ✔':'التالي ←'}
+function nT(){ti<T.length-1?(ti++,dT()):endT()}function endT(){$('tour').classList.remove('on')}dT();
+try{Chart.defaults.color=getComputedStyle(document.body).getPropertyValue('--mu');Chart.defaults.font.family='Cairo';Chart.defaults.borderColor=getComputedStyle(document.body).getPropertyValue('--ln');
+C.views.forEach((v,i)=>{if(v.chart)new Chart($('ch'+i),v.chart.cfg)})}catch(e){console.log(e)}
+</script></body></html>
