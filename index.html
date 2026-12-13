@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AN</title>
+<title>AN</title><link rel="icon" href="data:,">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cairo@5.0.18/400.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cairo@5.0.18/700.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cairo@5.0.18/800.css">
@@ -103,8 +103,10 @@ let F=null;function openF(vi,ti){F=[vi,ti];const f=C.views[vi].tables[ti].form;$
 function saveF(){const f=C.views[F[0]].tables[F[1]].form;const v=f.fields.map((_,k)=>$('f'+k).value);const row=f.make(v);$('tb'+F[0]+'_'+F[1]).insertAdjacentHTML('afterbegin',`<tr style="background:var(--soft)">${row.map(c=>`<td>${c}</td>`).join('')}</tr>`);fm.classList.remove('on');toast('✔ '+f.ok)}
 const T=C.tour;let ti=0;function dT(){$('tic').textContent=T[ti][0];$('th').textContent=T[ti][1];$('tp').innerHTML=T[ti][2];$('td').innerHTML=T.map((_,i)=>`<i class="${i==ti?'on':''}"></i>`).join('');$('tn').textContent=ti==T.length-1?'ابدأ التجربة ✔':'التالي ←'}
 function nT(){ti<T.length-1?(ti++,dT()):endT()}function endT(){$('tour').classList.remove('on')}dT();
-try{Chart.defaults.color=getComputedStyle(document.body).getPropertyValue('--mu');Chart.defaults.font.family='Cairo';Chart.defaults.borderColor=getComputedStyle(document.body).getPropertyValue('--ln');
-C.views.forEach((v,i)=>{if(v.chart)new Chart($('ch'+i),v.chart.cfg)})}catch(e){console.log(e)}
+function initCharts(){if(typeof Chart=='undefined')return false;try{Chart.defaults.color=getComputedStyle(document.body).getPropertyValue('--mu');Chart.defaults.font.family='Cairo';Chart.defaults.borderColor=getComputedStyle(document.body).getPropertyValue('--ln');
+C.views.forEach((v,i)=>{if(v.chart&&$('ch'+i))new Chart($('ch'+i),v.chart.cfg)})}catch(e){}return true}
+function chartFail(){C.views.forEach((v,i)=>{const c=$('ch'+i);if(c)c.outerHTML='<p style="color:var(--mu);text-align:center;padding:30px 0">تعذر تحميل الرسم البياني — حدّث الصفحة</p>'})}
+if(!initCharts()){const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js';sc.onload=()=>{if(!initCharts())chartFail()};sc.onerror=chartFail;document.head.appendChild(sc)}
 </script>
 <script>
 /* ===== AN Invoices module (فواتير) ===== */
@@ -247,9 +249,12 @@ function iSaveSeller(){['name','cr','vat','addr','phone','logo'].forEach(k=>IS.s
 const iClose=()=>$('im').classList.remove('on');
 
 /* New invoice */
-const PRODS=(C.views[1].tables[0].rows||[]).map(r=>[String(r[0]).replace(/^\S+\s/,''),Bz(String(r[5]).replace(/[^\d.,]/g,''))]);
+const PRODS=(()=>{let L=[];try{const v=C.views.find(x=>(x.tables||[]).some(t=>t.cols&&t.cols.includes('السعر')))||{},t=v.tables.find(t=>t.cols.includes('السعر')),ni=t.cols.indexOf('المنتج'),pi=t.cols.indexOf('السعر');
+ L=t.rows.map(r=>[String(r[ni<0?0:ni]).replace(/<[^>]*>/g,'').replace(/^[^\u0600-\u06FFA-Za-z0-9"]+/,'').trim(),Bz(String(r[pi]).replace(/[^\d.,]/g,''))]).filter(p=>p[0]&&p[1]>0)}catch(e){}
+ return L.length?L:[['طقم كنب ميلانو 7 مقاعد',1250000],['مجلس عربي فاخر',2400000],['غرفة نوم كلاسيك كاملة',1890000],['غرفة نوم مودرن',1450000]]})();
+const PROD_OPTS=()=>`<option value="">— اختر منتج من المعرض —</option>${PRODS.map((p,i)=>`<option value="${i}">${esc(p[0])} — ${OMR(p[1])}</option>`).join('')}<option value="custom">✏️ منتج آخر (اكتب الاسم)</option>`;
 function iNew(){const vt=sellerVat();
- $('imb').innerHTML=`<h2>🧾 فاتورة جديدة</h2><datalist id="ipl">${PRODS.map(p=>`<option value="${esc(p[0])}">`).join('')}</datalist>
+ $('imb').innerHTML=`<h2>🧾 فاتورة جديدة</h2>
  <div class="i3 ifl" style="display:grid"><div><label>اسم العميل *</label><input id="ic_n" style="width:100%"></div><div><label>الجوال *</label><input id="ic_p" style="width:100%" inputmode="tel"></div><div><label>الرقم الضريبي للعميل (اختياري)</label><input id="ic_v" style="width:100%"></div></div>
  <table class="ilines"><thead><tr><th style="width:38%">المنتج</th><th>الكمية</th><th>سعر الوحدة (ر.ع)</th><th>الخصم (ر.ع)</th><th>الإجمالي</th><th></th></tr></thead><tbody id="ilb"></tbody></table>
  <div class="row" style="justify-content:space-between;align-items:center"><button class="btn s" onclick="iAddL()">+ سطر</button>
@@ -264,8 +269,8 @@ function iNew(){const vt=sellerVat();
  <div class="row"><button class="btn s" onclick="iClose()">إلغاء</button><button class="btn" id="iiss" onclick="iIssue()">إصدار الفاتورة ✔</button></div>`;
  const d=new Date();d.setMonth(d.getMonth()+1);$('ifd').value=d.toISOString().slice(0,10);
  iAddL();$('im').classList.add('on')}
-function iAddL(){$('ilb').insertAdjacentHTML('beforeend',`<tr><td><input list="ipl" class="lp" oninput="iPick(this)"></td><td><input class="lq" type="number" min="0" step="any" value="1" oninput="iCalc()"></td><td><input class="lu" value="0.000" oninput="iCalc()"></td><td><input class="ld" value="0.000" oninput="iCalc()"></td><td class="lt">0.000</td><td><button class="btn s xs" onclick="this.closest('tr').remove();iCalc()">✕</button></td></tr>`);iCalc()}
-function iPick(el){const p=PRODS.find(x=>x[0]==el.value);if(p){el.closest('tr').querySelector('.lu').value=OM(p[1]).replace(/,/g,'')}iCalc()}
+function iAddL(){$('ilb').insertAdjacentHTML('beforeend',`<tr><td><select class="ls" style="width:100%" onchange="iPick(this)">${PROD_OPTS()}</select><input class="lp" placeholder="اسم المنتج" style="display:none;margin-top:4px" oninput="iCalc()"></td><td><input class="lq" type="number" min="0" step="any" value="1" oninput="iCalc()"></td><td><input class="lu" value="0.000" oninput="iCalc()"></td><td><input class="ld" value="0.000" oninput="iCalc()"></td><td class="lt">0.000</td><td><button class="btn s xs" onclick="this.closest('tr').remove();iCalc()">✕</button></td></tr>`);iCalc()}
+function iPick(el){const tr=el.closest('tr'),lp=tr.querySelector('.lp'),v=el.value;if(v=='custom'){lp.style.display='';lp.value='';lp.focus()}else{lp.style.display='none';const p=PRODS[+v];lp.value=p&&v!==''?p[0]:'';if(p&&v!=='')tr.querySelector('.lu').value=OM(p[1]).replace(/,/g,'')}iCalc()}
 function iRead(){return[...$('ilb').querySelectorAll('tr')].map(r=>({p:r.querySelector('.lp').value.trim(),q:parseFloat(r.querySelector('.lq').value)||0,u:Bz(r.querySelector('.lu').value),d:Bz(r.querySelector('.ld').value)}))}
 function iCalc(){if(!$('ilb'))return;const vOn=sellerVat()&&$('ivat').checked,c=calc(iRead(),vOn);
  [...$('ilb').querySelectorAll('tr')].forEach((r,i)=>r.querySelector('.lt').textContent=OM(c.lines[i].total));
