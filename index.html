@@ -2,11 +2,11 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AN</title><link rel="icon" href="data:,">
+<title>AN</title><link rel="icon" href="data:,"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cairo@5.0.18/400.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cairo@5.0.18/700.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cairo@5.0.18/800.css">
-<script src="chart.js"></script>
+<script src="chart.js?v=2"></script>
 <style>
 :root{--bg:#f7f3ec;--s1:#ffffff;--s2:#f1ebe1;--ln:#e5dccd;--tx:#2b2118;--mu:#8a7a66;--ac:#B08D57;--ac2:#8C6A3F;--on:#ffffff;--soft:rgba(176,141,87,.12);--r:14px;--dn:#ff5d6c;--ok:#2fd17a}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -249,18 +249,45 @@ function iSaveSeller(){['name','cr','vat','addr','phone','logo'].forEach(k=>IS.s
 const iClose=()=>$('im').classList.remove('on');
 
 /* New invoice */
-const PRODS=(()=>{let L=[];try{const v=C.views.find(x=>(x.tables||[]).some(t=>t.cols&&t.cols.includes('السعر')))||{},t=v.tables.find(t=>t.cols.includes('السعر')),ni=t.cols.indexOf('المنتج'),pi=t.cols.indexOf('السعر');
- L=t.rows.map(r=>[String(r[ni<0?0:ni]).replace(/<[^>]*>/g,'').replace(/^[^\u0600-\u06FFA-Za-z0-9"]+/,'').trim(),Bz(String(r[pi]).replace(/[^\d.,]/g,''))]).filter(p=>p[0]&&p[1]>0)}catch(e){}
- return L.length?L:[['طقم كنب ميلانو 7 مقاعد',1250000],['مجلس عربي فاخر',2400000],['غرفة نوم كلاسيك كاملة',1890000],['غرفة نوم مودرن',1450000]]})();
-const PROD_OPTS=()=>`<option value="">— اختر منتج من المعرض —</option>${PRODS.map((p,i)=>`<option value="${i}">${esc(p[0])} — ${OMR(p[1])}</option>`).join('')}<option value="custom">✏️ منتج آخر (اكتب الاسم)</option>`;
-function iNew(){const vt=sellerVat();
- $('imb').innerHTML=`<h2>🧾 فاتورة جديدة</h2>
- <div class="i3 ifl" style="display:grid"><div><label>اسم العميل *</label><input id="ic_n" style="width:100%"></div><div><label>الجوال *</label><input id="ic_p" style="width:100%" inputmode="tel"></div><div><label>الرقم الضريبي للعميل (اختياري)</label><input id="ic_v" style="width:100%"></div></div>
+const PVI=C.views.findIndex(x=>(x.tables||[]).some(t=>t.cols&&t.cols.includes('السعر'))),PTI=PVI<0?-1:C.views[PVI].tables.findIndex(t=>t.cols.includes('السعر'));
+const pName=h=>String(h).replace(/<[^>]*>/g,'').replace(/^[^\u0600-\u06FFA-Za-z0-9"]+/,'').trim(),pPrice=h=>Bz(String(h).replace(/<[^>]*>/g,'').replace(/[^\d.,]/g,''));
+let PRODS=[];
+function prodList(){const L=[],seen=new Set(),add=(n,p)=>{n=pName(n);if(n&&p>0&&!seen.has(n)){seen.add(n);L.push([n,p])}};
+ try{const t=C.views[PVI].tables[PTI],ni=Math.max(0,t.cols.indexOf('المنتج')),pi=t.cols.indexOf('السعر');
+  const tb=$('tb'+PVI+'_'+PTI);if(tb)[...tb.rows].forEach(r=>{const c=r.cells;if(c[pi])add(c[ni].innerHTML,pPrice(c[pi].innerHTML))});
+  t.rows.forEach(r=>add(r[ni],pPrice(r[pi])))}catch(e){}
+ if(!L.length)[['طقم كنب ميلانو 7 مقاعد',1250000],['مجلس عربي فاخر',2400000]].forEach(x=>add(...x));
+ return PRODS=L}
+/* persist products added through the demo add-product form */
+const PK='an_products_v1';const pGet=()=>{try{return JSON.parse(localStorage.getItem(PK))||[]}catch(e){return[]}};
+(()=>{const tb=PVI<0?null:$('tb'+PVI+'_'+PTI);if(tb)pGet().forEach(row=>tb.insertAdjacentHTML('afterbegin',`<tr style="background:var(--soft)">${row.map(c=>`<td>${c}</td>`).join('')}</tr>`))})();
+const _saveF=saveF;saveF=function(){const isP=F&&F[0]==PVI&&F[1]==PTI;let row=null;
+ if(isP){const f=C.views[PVI].tables[PTI].form;row=f.make(f.fields.map((_,k)=>$('f'+k).value))}
+ _saveF();if(isP&&row){try{const a=pGet();a.push(row);localStorage.setItem(PK,JSON.stringify(a))}catch(e){toast('⚠️ تعذر حفظ المنتج')}}};
+const PROD_OPTS=()=>{prodList();return`<option value="">— اختر منتج من المعرض —</option>${PRODS.map((p,i)=>`<option value="${i}">${esc(p[0])} — ${OMR(p[1])}</option>`).join('')}<option value="custom">✏️ منتج آخر (اكتب الاسم)</option>`};
+/* customers: demo table + previous invoices + saved ones */
+const CVI=C.views.findIndex(x=>(x.tables||[]).some(t=>t.cols&&t.cols.includes('الجوال')&&t.cols.includes('العميل')));
+function custList(){const m=new Map(),add=(n,p,v)=>{n=String(n||'').replace(/<[^>]*>/g,'').trim();if(!n)return;const o=m.get(n)||{name:n,phone:'',vat:''};if(p&&!o.phone)o.phone=String(p).trim();if(v&&!o.vat)o.vat=v;m.set(n,o)};
+ (IS.customers||[]).forEach(c=>add(c.name,c.phone,c.vat));IS.invoices.slice().reverse().forEach(i=>add(i.cust.name,i.cust.phone,i.cust.vat));
+ try{const tb=$('tb'+CVI+'_0');if(tb)[...tb.rows].forEach(r=>add(r.cells[0].textContent,r.cells[1].textContent))}catch(e){}return[...m.values()]}
+function iCustSug(show){const box=$('icl');if(!box)return;const q=$('ic_n').value.trim().toLowerCase(),L=custList().filter(c=>!q||(c.name+' '+c.phone).toLowerCase().includes(q)).slice(0,8);
+ box.innerHTML=show===false?'':L.map((c,k)=>`<button type="button" class="btn s xs ichip" data-k="${k}">👤 ${esc(c.name)}${c.phone?` <small style="color:var(--mu)">${esc(c.phone)}</small>`:''}</button>`).join('');
+ box.querySelectorAll('button').forEach(b=>b.onclick=()=>iSetCust(L[+b.dataset.k]))}
+function iSetCust(c){$('ic_n').value=c.name;$('ic_p').value=c.phone||'';$('ic_v').value=c.vat||'';$('icl').innerHTML=`<span class="tag g">✔ ${esc(c.name)}</span>`}
+function iQuick(i){const p=PRODS[i];if(!p)return;let tr=[...$('ilb').rows].find(r=>r.querySelector('.lp').value==p[0]);
+ if(tr){const q=tr.querySelector('.lq');q.value=(+q.value||0)+1;return iCalc()}
+ tr=[...$('ilb').rows].find(r=>!r.querySelector('.lp').value.trim());if(!tr){iAddL();tr=$('ilb').lastElementChild}
+ const sel=tr.querySelector('.ls');sel.value=String(i);iPick(sel)}
+function iNew(o={}){const vt=sellerVat(),L=IS.last||{};prodList();
+ $('imb').innerHTML=`<h2>🧾 فاتورة جديدة <small style="font-size:12px;color:var(--mu);font-weight:400">${fdt(new Date().toISOString())} · ${esc(IS.emp)} · الرقم يُعطى تلقائيًا عند الإصدار</small></h2>
+ <div class="i3 ifl" style="display:grid"><div><label>العميل * (اكتب أو اختر)</label><input id="ic_n" style="width:100%" autocomplete="off" placeholder="ابحث بالاسم أو الجوال" onfocus="iCustSug()" oninput="iCustSug()"></div><div><label>الجوال *</label><input id="ic_p" style="width:100%" inputmode="tel"></div><div><label>الرقم الضريبي للعميل (اختياري)</label><input id="ic_v" style="width:100%"></div></div>
+ <div id="icl" style="display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 10px"></div>
+ <label style="font-size:12px;color:var(--mu)">إضافة سريعة — اضغط على المنتج:</label><div id="iqp" style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px">${PRODS.map((p,i)=>`<button type="button" class="btn s xs" onclick="iQuick(${i})">🛋️ ${esc(p[0])} · <b>${OM(p[1])}</b></button>`).join('')}</div>
  <table class="ilines"><thead><tr><th style="width:38%">المنتج</th><th>الكمية</th><th>سعر الوحدة (ر.ع)</th><th>الخصم (ر.ع)</th><th>الإجمالي</th><th></th></tr></thead><tbody id="ilb"></tbody></table>
  <div class="row" style="justify-content:space-between;align-items:center"><button class="btn s" onclick="iAddL()">+ سطر</button>
- <label style="display:flex;gap:6px;align-items:center;margin:0;font-size:13px;color:var(--tx)">${vt?`<input type="checkbox" id="ivat" checked style="width:auto" onchange="iCalc()"> ضريبة القيمة المضافة 5%`:`<span class="tag y">غير خاضع للضريبة</span><input type="checkbox" id="ivat" hidden>`}</label></div>
+ <label style="display:flex;gap:6px;align-items:center;margin:0;font-size:13px;color:var(--tx)">${vt?`<input type="checkbox" id="ivat" ${L.vat===false?'':'checked'} style="width:auto" onchange="iCalc()"> ضريبة القيمة المضافة 5%`:`<span class="tag y">غير خاضع للضريبة</span><input type="checkbox" id="ivat" hidden>`}</label></div>
  <div class="itot" id="itot"></div>
- <div class="i3 ifl" style="display:grid;margin-top:10px"><div><label>طريقة الدفع</label><select id="ipm" style="width:100%">${Object.entries(PM).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></div>
+ <div class="i3 ifl" style="display:grid;margin-top:10px"><div><label>طريقة الدفع</label><select id="ipm" style="width:100%">${Object.entries(PM).map(([k,v])=>`<option value="${k}" ${L.pm==k?'selected':''}>${v}</option>`).join('')}</select></div>
  <div><label>نوع الدفع</label><select id="ipt" style="width:100%" onchange="iCalc()"><option value="full">دفع كامل</option><option value="dep">عربون والباقي عند التسليم</option><option value="inst">عربون + أقساط</option><option value="none">آجل (بدون دفعة)</option></select></div>
  <div id="idw"><label>العربون / المبلغ المدفوع (ر.ع)</label><input id="idp" style="width:100%" value="0" oninput="iCalc()"></div>
  <div id="inw"><label>عدد الأقساط الشهرية</label><input id="ini" type="number" min="1" max="60" value="6" style="width:100%" oninput="iCalc()"></div>
@@ -268,7 +295,8 @@ function iNew(){const vt=sellerVat();
  <div id="ipsum" style="color:var(--mu);font-size:12px"></div>
  <div class="row"><button class="btn s" onclick="iClose()">إلغاء</button><button class="btn" id="iiss" onclick="iIssue()">إصدار الفاتورة ✔</button></div>`;
  const d=new Date();d.setMonth(d.getMonth()+1);$('ifd').value=d.toISOString().slice(0,10);
- iAddL();$('im').classList.add('on')}
+ if(L.pt)$('ipt').value=L.pt;iAddL();
+ if(o.cust)iSetCust(o.cust);if(o.prod!=null)iQuick(o.prod);$('im').classList.add('on');if(!o.cust)iCustSug()}
 function iAddL(){$('ilb').insertAdjacentHTML('beforeend',`<tr><td><select class="ls" style="width:100%" onchange="iPick(this)">${PROD_OPTS()}</select><input class="lp" placeholder="اسم المنتج" style="display:none;margin-top:4px" oninput="iCalc()"></td><td><input class="lq" type="number" min="0" step="any" value="1" oninput="iCalc()"></td><td><input class="lu" value="0.000" oninput="iCalc()"></td><td><input class="ld" value="0.000" oninput="iCalc()"></td><td class="lt">0.000</td><td><button class="btn s xs" onclick="this.closest('tr').remove();iCalc()">✕</button></td></tr>`);iCalc()}
 function iPick(el){const tr=el.closest('tr'),lp=tr.querySelector('.lp'),v=el.value;if(v=='custom'){lp.style.display='';lp.value='';lp.focus()}else{lp.style.display='none';const p=PRODS[+v];lp.value=p&&v!==''?p[0]:'';if(p&&v!=='')tr.querySelector('.lu').value=OM(p[1]).replace(/,/g,'')}iCalc()}
 function iRead(){return[...$('ilb').querySelectorAll('tr')].map(r=>({p:r.querySelector('.lp').value.trim(),q:parseFloat(r.querySelector('.lq').value)||0,u:Bz(r.querySelector('.lu').value),d:Bz(r.querySelector('.ld').value)}))}
@@ -286,7 +314,7 @@ function iIssue(){const n=$('ic_n').value.trim(),ph=$('ic_p').value.trim(),lines
  const now=new Date(),inv={no:nextNo('INV',now.getFullYear()),type:'INV',date:now.toISOString(),emp:IS.emp,seller:{...IS.seller},cust:{name:n,phone:ph,vat:$('ic_v').value.trim()},vatOn:vOn,lines:c.lines,t:c.t,plan:{type:pt,method:pm},payments:[]};
  if(pt=='inst'){const k=Math.max(1,Math.min(60,+$('ini').value||1)),rem=c.t.grand-dp,base=Math.floor(rem/k),fd=new Date($('ifd').value||now);inv.plan.sched=[...Array(k)].map((_,i)=>{const d=new Date(fd);d.setMonth(d.getMonth()+i);return{due:d.toISOString().slice(0,10),amt:i==k-1?rem-base*(k-1):base}})}
  if(dp>0)inv.payments.push({at:inv.date,amt:dp,method:pm,emp:IS.emp,note:pt=='full'?'دفع كامل':'عربون'});
- IS.invoices.push(inv);iLog('إصدار فاتورة '+OMR(c.t.grand),inv.no);if(!iSave()){IS.invoices.pop();return}
+ IS.invoices.push(inv);IS.last={pm,pt,vat:$('ivat').checked};IS.customers=IS.customers||[];{const c=IS.customers.find(x=>x.name==n);if(c){c.phone=ph;c.vat=inv.cust.vat||c.vat}else IS.customers.push({...inv.cust})}iLog('إصدار فاتورة '+OMR(c.t.grand),inv.no);if(!iSave()){IS.invoices.pop();return}
  iClose();iRender();toast('✔ تم إصدار الفاتورة '+inv.no);iPrint(inv.no)}
 
 /* Payments */
@@ -365,9 +393,15 @@ $('irf').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileRea
  if(!confirm('استرجاع النسخة سيستبدل الفواتير الحالية ('+IS.invoices.length+') بـ ('+s.invoices.length+'). متابعة؟'))return;IS=Object.assign(IDEF(),s);iLog('استرجاع نسخة احتياطية',f.name);iSave();iRender();toast('✔ تم الاسترجاع')}catch(x){toast('⚠️ ملف غير صالح')}};r.readAsText(f);e.target.value=''};
 
 /* Mount as a new nav item following the existing pattern */
+function goInv(){const b=document.querySelector(`nav button[data-i="${IVI}"]`);if(b)b.click()}
+function rowBtns(){[[CVI,0,'c'],[PVI,PTI,'p']].forEach(([vi,ti,k])=>{const tb=$('tb'+vi+'_'+ti);if(!tb||vi<0)return;const th=tb.parentElement.querySelector('thead tr');if(th&&!th.dataset.ib){th.dataset.ib=1;th.insertAdjacentHTML('beforeend','<th></th>')}
+ [...tb.rows].forEach(r=>{if(r.dataset.ib)return;r.dataset.ib=1;const td=document.createElement('td');td.innerHTML='<button class="btn xs">🧾 فاتورة</button>';td.firstChild.onclick=()=>{goInv();
+  if(k=='c'){const n=r.cells[0].textContent.trim();iNew({cust:custList().find(c=>c.name==n)||{name:n,phone:r.cells[1].textContent.trim()}})}
+  else{prodList();const i=PRODS.findIndex(p=>p[0]==pName(r.cells[0].innerHTML));iNew({prod:i<0?null:i})}};r.appendChild(td)})})}
 iLoad();
 $('nav').insertAdjacentHTML('beforeend',`<button data-i="${IVI}"><i>🧾</i>الفواتير</button>`);
 $('views').insertAdjacentHTML('beforeend',`<section class="view" id="v${IVI}"></section>`);
 iRender();
+rowBtns();{const f=saveF;saveF=function(){f();rowBtns()}}
 document.addEventListener('keydown',e=>{if(e.key=='Escape'){iClose();$('pv').classList.remove('on')}});
 </script></body></html>
