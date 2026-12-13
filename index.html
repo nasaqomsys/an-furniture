@@ -105,4 +105,264 @@ const T=C.tour;let ti=0;function dT(){$('tic').textContent=T[ti][0];$('th').text
 function nT(){ti<T.length-1?(ti++,dT()):endT()}function endT(){$('tour').classList.remove('on')}dT();
 try{Chart.defaults.color=getComputedStyle(document.body).getPropertyValue('--mu');Chart.defaults.font.family='Cairo';Chart.defaults.borderColor=getComputedStyle(document.body).getPropertyValue('--ln');
 C.views.forEach((v,i)=>{if(v.chart)new Chart($('ch'+i),v.chart.cfg)})}catch(e){console.log(e)}
+</script>
+<script>
+/* ===== AN Invoices module (فواتير) ===== */
+/* --- Tiny QR encoder (byte mode, ECC M, v1-40) based on the Nayuki algorithm (MIT) --- */
+const QR=(()=>{
+const ECC=[-1,10,16,26,18,24,16,18,22,22,26,30,22,22,24,24,28,28,26,26,26,26,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28];
+const BLK=[-1,1,1,1,2,2,4,4,4,5,5,5,8,9,9,10,10,11,13,14,16,17,17,18,20,21,23,25,26,28,29,31,33,35,37,38,40,43,45,47,49];
+const raw=v=>{let r=(16*v+128)*v+64;if(v>=2){const n=(v/7|0)+2;r-=(25*n-10)*n-55;if(v>=7)r-=36}return r};
+const dcw=v=>(raw(v)>>3)-ECC[v]*BLK[v];
+const mul=(x,y)=>{let z=0;for(let i=7;i>=0;i--){z=(z<<1)^((z>>>7)*0x11D);z^=((y>>>i)&1)*x}return z};
+const div=d=>{const r=Array(d).fill(0);r[d-1]=1;let root=1;for(let i=0;i<d;i++){for(let j=0;j<d;j++){r[j]=mul(r[j],root);if(j+1<d)r[j]^=r[j+1]}root=mul(root,2)}return r};
+const rem=(data,dv)=>{const r=dv.map(()=>0);for(const b of data){const f=b^r.shift();r.push(0);dv.forEach((c,i)=>r[i]^=mul(c,f))}return r};
+const bit=(x,i)=>((x>>>i)&1)!=0;
+function make(text){
+ const bytes=[...new TextEncoder().encode(text)];let v=1;
+ for(;v<=40;v++){const cc=v<10?8:16;if(4+cc+bytes.length*8<=dcw(v)*8)break}
+ if(v>40)throw Error('QR data too long');
+ const cap=dcw(v)*8,bb=[],ap=(val,n)=>{for(let i=n-1;i>=0;i--)bb.push((val>>>i)&1)};
+ ap(4,4);ap(bytes.length,v<10?8:16);bytes.forEach(b=>ap(b,8));ap(0,Math.min(4,cap-bb.length));ap(0,(8-bb.length%8)%8);
+ for(let p=0xEC;bb.length<cap;p^=0xEC^0x11)ap(p,8);
+ const data=[];for(let i=0;i<bb.length;i+=8)data.push(parseInt(bb.slice(i,i+8).join(''),2));
+ // ecc + interleave
+ const nb=BLK[v],el=ECC[v],rc=raw(v)>>3,ns=nb-rc%nb,sl=(rc/nb)|0,dv=div(el),blocks=[];
+ for(let i=0,k=0;i<nb;i++){const d=data.slice(k,k+sl-el+(i<ns?0:1));k+=d.length;const e=rem(d,dv);if(i<ns)d.push(0);blocks.push(d.concat(e))}
+ const cw=[];for(let i=0;i<blocks[0].length;i++)blocks.forEach((b,j)=>{if(i!=sl-el||j>=ns)cw.push(b[i])});
+ const N=v*4+17,M=[...Array(N)].map(()=>Array(N).fill(false)),F=[...Array(N)].map(()=>Array(N).fill(false));
+ const set=(x,y,d)=>{M[y][x]=d;F[y][x]=true};
+ for(let i=0;i<N;i++){set(6,i,i%2==0);set(i,6,i%2==0)}
+ const fin=(x,y)=>{for(let dy=-4;dy<=4;dy++)for(let dx=-4;dx<=4;dx++){const d=Math.max(Math.abs(dx),Math.abs(dy)),xx=x+dx,yy=y+dy;if(xx>=0&&xx<N&&yy>=0&&yy<N)set(xx,yy,d!=2&&d!=4)}};
+ fin(3,3);fin(N-4,3);fin(3,N-4);
+ if(v>1){const na=(v/7|0)+2,st=v==32?26:Math.ceil((v*4+4)/(na*2-2))*2,pos=[6];for(let p=N-7;pos.length<na;p-=st)pos.splice(1,0,p);
+  pos.forEach((a,i)=>pos.forEach((b,j)=>{if(!(i==0&&j==0||i==0&&j==na-1||i==na-1&&j==0))for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)set(a+dx,b+dy,Math.max(Math.abs(dx),Math.abs(dy))!=1)}))}
+ const fmt=m=>{const d=(0<<3)|m;let r=d;for(let i=0;i<10;i++)r=(r<<1)^((r>>>9)*0x537);const b=((d<<10)|r)^0x5412;
+  for(let i=0;i<=5;i++)set(8,i,bit(b,i));set(8,7,bit(b,6));set(8,8,bit(b,7));set(7,8,bit(b,8));for(let i=9;i<15;i++)set(14-i,8,bit(b,i));
+  for(let i=0;i<8;i++)set(N-1-i,8,bit(b,i));for(let i=8;i<15;i++)set(8,N-15+i,bit(b,i));set(8,N-8,true)};
+ fmt(0);
+ if(v>=7){let r=v;for(let i=0;i<12;i++)r=(r<<1)^((r>>>11)*0x1F25);const b=(v<<12)|r;for(let i=0;i<18;i++){const a=N-11+i%3,c=(i/3)|0;set(a,c,bit(b,i));set(c,a,bit(b,i))}}
+ let i=0;for(let r=N-1;r>=1;r-=2){if(r==6)r=5;for(let vt=0;vt<N;vt++)for(let j=0;j<2;j++){const x=r-j,y=((r+1)&2)==0?N-1-vt:vt;if(!F[y][x]&&i<cw.length*8){M[y][x]=bit(cw[i>>>3],7-(i&7));i++}}}
+ const MK=[(x,y)=>(x+y)%2,(x,y)=>y%2,(x,y)=>x%3,(x,y)=>(x+y)%3,(x,y)=>((x/3|0)+(y/2|0))%2,(x,y)=>x*y%2+x*y%3,(x,y)=>(x*y%2+x*y%3)%2,(x,y)=>((x+y)%2+x*y%3)%2];
+ const ap2=m=>{for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(!F[y][x]&&MK[m](x,y)==0)M[y][x]=!M[y][x]};
+ const pen=()=>{let p=0,dark=0;for(let a=0;a<N;a++){let rr=1,rc=1;for(let b=1;b<N;b++){if(M[a][b]==M[a][b-1]){rr++;if(rr==5)p+=3;else if(rr>5)p++}else rr=1;if(M[b][a]==M[b-1][a]){rc++;if(rc==5)p+=3;else if(rc>5)p++}else rc=1}}
+  for(let y=0;y<N-1;y++)for(let x=0;x<N-1;x++){const c=M[y][x];if(c==M[y][x+1]&&c==M[y+1][x]&&c==M[y+1][x+1])p+=3}
+  M.forEach(r=>r.forEach(c=>dark+=c));return p+(Math.ceil(Math.abs(dark*20-N*N*10)/(N*N))-1)*10};
+ let best=0,bp=1e9;for(let m=0;m<8;m++){ap2(m);fmt(m);const p=pen();if(p<bp){bp=p;best=m}ap2(m)}
+ ap2(best);fmt(best);return M}
+function svg(text,px){const M=make(text),N=M.length,q=4;let d='';M.forEach((r,y)=>r.forEach((c,x)=>{if(c)d+=`M${x+q},${y+q}h1v1h-1z`}));
+ return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${N+2*q} ${N+2*q}" width="${px}" height="${px}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`}
+return{make,svg}})();
+
+/* --- Money: integers in baisa (1 OMR = 1000 baisa) to avoid float errors --- */
+const Bz=x=>Math.round((parseFloat(String(x).replace(/,/g,''))||0)*1000);
+const OM=b=>(b<0?'-':'')+(Math.abs(b)/1000).toLocaleString('en-US',{minimumFractionDigits:3,maximumFractionDigits:3});
+const OMR=b=>OM(b)+' ر.ع';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const VAT_RATE=5;
+
+/* --- Storage --- */
+const IK='an_invoices_v1';
+const IDEF=()=>({seller:{name:'AN Furniture — معرض AN للأثاث',cr:'1234567',vat:'OM1100123456',addr:'مسقط — الخوض، سلطنة عمان',phone:'+968 9333 2901',logo:'AN'},emps:['نورة','سارة','علي'],emp:'نورة',seq:{},invoices:[],notes:[],log:[]});
+let IS;
+function iLoad(){try{const s=JSON.parse(localStorage.getItem(IK));IS=s&&s.invoices?Object.assign(IDEF(),s):IDEF()}catch(e){IS=IDEF()}}
+function iSave(){try{localStorage.setItem(IK,JSON.stringify(IS));return true}catch(e){toast('⚠️ تعذر الحفظ في المتصفح');return false}}
+function iLog(a,ref){IS.log.push({at:new Date().toISOString(),emp:IS.emp,a,ref})}
+function nextNo(pfx,year){const k=pfx+'-'+year;IS.seq[k]=(IS.seq[k]||0)+1;return k+'-'+String(IS.seq[k]).padStart(5,'0')}
+const fdt=iso=>{const d=new Date(iso);return d.toLocaleDateString('en-GB')+' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})};
+
+/* --- Calculation (all in baisa) --- */
+function calc(lines,vatOn){let sub=0,disc=0,taxable=0,vat=0;
+ const L=lines.map(l=>{const q=+l.q||0,gross=Math.round(q*l.u),d=Math.min(l.d,gross),net=gross-d,v=vatOn?Math.round(net*VAT_RATE/100):0;
+  sub+=gross;disc+=d;taxable+=net;vat+=v;return{p:l.p,q,u:l.u,d,gross,net,vat:v,total:net+v}});
+ return{lines:L,t:{sub,disc,taxable,vat,grand:taxable+vat}}}
+const paidOf=inv=>inv.payments.reduce((s,p)=>s+p.amt,0);
+const cnOf=inv=>IS.notes.find(n=>n.ref==inv.no);
+function stOf(inv){if(cnOf(inv))return'cancelled';const p=paidOf(inv);return p>=inv.t.grand?'paid':p>0?'partial':'unpaid'}
+const ST={paid:['مدفوعة','g'],partial:['مدفوعة جزئيًا','y'],unpaid:['غير مدفوعة','r'],cancelled:['ملغاة / مرتجع','b']};
+const PM={cash:'نقدًا',card:'بطاقة',transfer:'تحويل بنكي'};
+const sellerVat=()=>!!(IS.seller.vat||'').trim();
+
+/* --- UI --- */
+const IVI=C.views.length;
+C.views.push({t:'الفواتير',ic:'🧾',hint:'🧾 <b>الفواتير الضريبية:</b> ترقيم تسلسلي لا يتكرر، ضريبة 5%، عربون وأقساط، إشعار دائن للإلغاء والمرتجع، طباعة A4 مع QR — وجاهزة للربط مع "فوترة" مستقبلًا.'});
+document.head.insertAdjacentHTML('beforeend',`<style>
+.box.wide{width:min(920px,96vw);max-height:92vh;overflow:auto}.box.wide h2{text-align:right}
+.ifl{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:12px}.ifl label{font-size:12px;color:var(--mu);display:block;margin-bottom:4px}
+.ifl input,.ifl select,.ilines input,.ilines select{background:var(--s2);border:1px solid var(--ln);border-radius:10px;padding:8px 10px;min-width:0}
+.ilines td{padding:5px 4px}.ilines input{width:100%}.i3{display:grid;grid-template-columns:repeat(3,1fr);gap:0 10px}
+.itot{margin-top:10px;margin-right:auto;width:min(340px,100%)}.itot div{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed var(--ln)}.itot div.gr{font-weight:800;color:var(--ac);font-size:16px;border:0}
+.itabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}.itabs .btn.s.on{background:var(--soft);color:var(--ac);border-color:var(--ac)}
+.lnk{color:var(--ac);font-weight:700;text-decoration:underline;cursor:pointer}.btn.xs{padding:4px 9px;font-size:12px}
+#pv{place-items:start center;overflow:auto;padding:20px 0}#pv .pbar{width:210mm;max-width:96vw;display:flex;gap:8px;justify-content:flex-start;margin-bottom:10px}
+.a4{width:210mm;min-height:297mm;background:#fff;color:#222;padding:14mm 14mm 12mm;font-size:12px;box-shadow:0 8px 40px rgba(0,0,0,.35)}
+.a4 .hd{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid var(--ac);padding-bottom:10px;margin-bottom:10px}
+.a4 .hd .lg{width:58px;height:58px;border-radius:14px;background:linear-gradient(135deg,var(--ac),var(--ac2));color:#fff;display:grid;place-items:center;font-weight:800;font-size:18px}
+.a4 h1{font-size:22px;color:var(--ac2)}.a4 .en{color:#888;font-size:11px;letter-spacing:.3px}.a4 .meta{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.a4 .meta>div{border:1px solid #e5dccd;border-radius:10px;padding:8px 10px;line-height:1.8}.a4 .meta b{color:var(--ac2)}
+.a4 table th{background:#f1ebe1;color:#5a4a36}.a4 td,.a4 th{font-size:11.5px;padding:7px 6px;white-space:normal}
+.a4 .ft{display:flex;justify-content:space-between;gap:14px;margin-top:12px;align-items:flex-start}.a4 .itot{margin:0;width:300px}
+.a4 .stamp{border:2px solid var(--dn);color:var(--dn);display:inline-block;padding:4px 14px;border-radius:8px;font-weight:800;transform:rotate(-4deg)}
+.a4 .note{margin-top:16px;color:#777;font-size:10.5px;border-top:1px solid #e5dccd;padding-top:8px;line-height:1.8}
+@media(max-width:820px){#pv{padding:10px 0}#pv .pbar{flex-wrap:wrap;width:96vw}.a4{width:96vw;min-height:auto;padding:14px}.a4 .hd,.a4 .ft{flex-direction:column;gap:10px}.a4 .hd>div:last-child{text-align:right}.a4 .meta{grid-template-columns:1fr}.a4 .itot{width:100%}.a4 table{display:block;overflow-x:auto}}
+.a4.pdf{width:794px!important;min-height:0!important;padding:52px 52px 44px!important;box-shadow:none}.a4.pdf .hd,.a4.pdf .ft{flex-direction:row!important}.a4.pdf .hd>div:last-child{text-align:left!important}.a4.pdf .meta{grid-template-columns:1fr 1fr!important}.a4.pdf .itot{width:300px!important}.a4.pdf table{display:table!important}.a4.pdf,.a4.pdf *{letter-spacing:0!important}
+@media print{@page{size:A4;margin:0}body{background:#fff}body>*:not(#pv){display:none!important}#pv{position:static;display:block!important;background:none;padding:0}#pv .pbar{display:none}.a4{box-shadow:none;width:auto;min-height:auto}}
+</style>`);
+document.body.insertAdjacentHTML('beforeend',`<div class="ov" id="im"><div class="box wide" id="imb"></div></div><div class="ov" id="pv"></div><input type="file" id="irf" accept=".json,application/json" hidden>`);
+
+function iRender(){const sec=$('v'+IVI);if(!sec)return;const tab=sec.dataset.tab||'list';
+ const all=IS.invoices.slice().reverse();
+ const open=IS.invoices.filter(i=>!cnOf(i)),sum=f=>open.reduce((s,i)=>s+f(i),0);
+ const k=[['عدد الفواتير',IS.invoices.length],['إجمالي المبيعات (صافي)',OMR(sum(i=>i.t.grand))],['المحصّل',OMR(sum(paidOf)),'','color:var(--ok)'],['المتبقي على العملاء',OMR(sum(i=>i.t.grand-paidOf(i))),'','color:var(--dn)']];
+ let body='';
+ if(tab=='list'){const f=sec._f||{q:'',from:'',to:'',st:''};
+  const rows=all.filter(i=>{const s=stOf(i),d=i.date.slice(0,10),q=f.q.trim().toLowerCase();
+   return(!q||[i.no,i.cust.name,i.cust.phone,(cnOf(i)||{}).no].join(' ').toLowerCase().includes(q))&&(!f.from||d>=f.from)&&(!f.to||d<=f.to)&&(!f.st||s==f.st)});
+  body=`<div class="card"><h3>سجل الفواتير<span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="inew" onclick="iNew()">+ فاتورة جديدة</button><button class="btn s" onclick="iCSV()">⬇ Excel (CSV)</button></span></h3>
+  <div class="ifl"><div><label>بحث</label><input id="iq" placeholder="رقم / عميل / جوال" value="${esc(f.q)}"></div><div><label>من تاريخ</label><input type="date" id="ifr" value="${f.from}"></div><div><label>إلى تاريخ</label><input type="date" id="ito" value="${f.to}"></div>
+  <div><label>الحالة</label><select id="ist"><option value="">الكل</option>${Object.keys(ST).map(s=>`<option value="${s}" ${f.st==s?'selected':''}>${ST[s][0]}</option>`).join('')}</select></div></div>
+  <table><thead><tr><th>رقم الفاتورة</th><th>التاريخ</th><th>العميل</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th><th>الحالة</th><th>الموظف</th><th></th></tr></thead><tbody id="irows">
+  ${rows.map(i=>{const s=stOf(i),p=paidOf(i),cn=cnOf(i);return`<tr><td><span class="lnk" onclick="iPrint('${i.no}')">${i.no}</span>${cn?`<br><small style="color:var(--mu)">${cn.no}</small>`:''}</td><td>${fdt(i.date)}</td><td>${esc(i.cust.name)}</td><td>${OMR(i.t.grand)}</td><td>${OMR(p)}</td><td>${OMR(cn?0:i.t.grand-p)}</td><td><span class="tag ${ST[s][1]}">${ST[s][0]}</span></td><td>${esc(i.emp)}</td>
+  <td><button class="btn s xs" onclick="iPrint('${i.no}')">🖨️ عرض</button> ${s=='partial'||s=='unpaid'?`<button class="btn xs" onclick="iPay('${i.no}')">+ دفعة</button>`:''} ${!cn?`<button class="btn s xs" onclick="iCancel('${i.no}')">↩ إلغاء/مرتجع</button>`:`<button class="btn s xs" onclick="iPrint('${cn.no}')">إشعار دائن</button>`} <button class="btn s xs" title="UBL JSON" onclick="iJSON('${i.no}')">{ }</button></td></tr>`}).join('')||`<tr><td colspan="9" style="text-align:center;color:var(--mu);padding:24px">لا توجد فواتير — اضغط "+ فاتورة جديدة"</td></tr>`}</tbody></table></div>`}
+ else if(tab=='bal'){const m={};IS.invoices.forEach(i=>{if(cnOf(i))return;const r=i.t.grand-paidOf(i);const key=i.cust.name+'|'+i.cust.phone;const o=m[key]||(m[key]={n:i.cust.name,ph:i.cust.phone,c:0,t:0,p:0,inv:[]});o.c++;o.t+=i.t.grand;o.p+=paidOf(i);if(r>0)o.inv.push(i.no)});
+  const L=Object.values(m).sort((a,b)=>(b.t-b.p)-(a.t-a.p));
+  body=`<div class="card"><h3>أرصدة العملاء — مين باقي عليه</h3><table><thead><tr><th>العميل</th><th>الجوال</th><th>عدد الفواتير</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th><th>فواتير مفتوحة</th></tr></thead><tbody>
+  ${L.map(o=>`<tr><td>${esc(o.n)}</td><td>${esc(o.ph)}</td><td>${o.c}</td><td>${OMR(o.t)}</td><td>${OMR(o.p)}</td><td><span class="tag ${o.t-o.p>0?'r':'g'}">${OMR(o.t-o.p)}</span></td><td>${o.inv.map(n=>`<span class="lnk" onclick="iPay('${n}')">${n}</span>`).join('، ')||'—'}</td></tr>`).join('')||'<tr><td colspan="7" style="text-align:center;color:var(--mu)">لا توجد أرصدة</td></tr>'}</tbody></table></div>
+  <div class="card" style="margin-top:14px"><h3>إشعارات دائنة (CN)</h3><table><thead><tr><th>رقم الإشعار</th><th>الفاتورة الأصلية</th><th>التاريخ</th><th>النوع</th><th>المبلغ</th><th>مسترد للعميل</th><th>الموظف</th></tr></thead><tbody>
+  ${IS.notes.slice().reverse().map(n=>`<tr><td><span class="lnk" onclick="iPrint('${n.no}')">${n.no}</span></td><td>${n.ref}</td><td>${fdt(n.date)}</td><td>${n.kind=='return'?'مرتجع':'إلغاء'}</td><td>${OMR(-n.t.grand)}</td><td>${OMR(n.refund)}</td><td>${esc(n.emp)}</td></tr>`).join('')||'<tr><td colspan="7" style="text-align:center;color:var(--mu)">لا يوجد</td></tr>'}</tbody></table></div>`}
+ else{const s=IS.seller;body=`<div class="card"><h3>بيانات البائع (تظهر في الفاتورة)</h3><div class="i3 ifl" style="display:grid">
+  ${[['name','اسم المتجر'],['cr','رقم السجل التجاري'],['vat','الرقم الضريبي (اختياري)'],['addr','العنوان'],['phone','الهاتف'],['logo','نص الشعار']].map(([k,l])=>`<div><label>${l}</label><input id="is_${k}" value="${esc(s[k])}" style="width:100%"></div>`).join('')}
+  <div><label>الموظفون (مفصولين بفاصلة)</label><input id="is_emps" value="${esc(IS.emps.join('، '))}" style="width:100%"></div></div>
+  <div class="row" style="justify-content:flex-start"><button class="btn" onclick="iSaveSeller()">حفظ ✔</button></div>
+  <p style="color:var(--mu);font-size:12px;margin-top:8px">بدون رقم ضريبي تطلع الفواتير "غير خاضع للضريبة" ولا تُحتسب ضريبة.</p></div>
+  <div class="card" style="margin-top:14px"><h3>النسخ الاحتياطي</h3><div class="row" style="justify-content:flex-start"><button class="btn" onclick="iBackup()">⬇ نسخة احتياطية (JSON)</button><button class="btn s" onclick="irf.click()">⬆ استرجاع نسخة</button></div></div>
+  <div class="card" style="margin-top:14px"><h3>سجل العمليات</h3><table><thead><tr><th>الوقت</th><th>الموظف</th><th>العملية</th><th>المرجع</th></tr></thead><tbody>${IS.log.slice(-30).reverse().map(l=>`<tr><td>${fdt(l.at)}</td><td>${esc(l.emp)}</td><td>${esc(l.a)}</td><td>${esc(l.ref)}</td></tr>`).join('')}</tbody></table></div>`}
+ sec.innerHTML=`<div class="hint">${C.views[IVI].hint}</div><div class="grid g4">${k.map(x=>`<div class="card kpi"><small>${x[0]}</small><b style="${x[3]||''}">${x[1]}</b></div>`).join('')}</div>
+ <div class="itabs"><button class="btn s ${tab=='list'?'on':''}" onclick="iTab('list')">🧾 الفواتير</button><button class="btn s ${tab=='bal'?'on':''}" onclick="iTab('bal')">💰 أرصدة العملاء</button><button class="btn s ${tab=='set'?'on':''}" onclick="iTab('set')">⚙️ الإعدادات والنسخ</button>
+ <span style="margin-right:auto" class="pill">الموظف: <select id="iemp" style="background:none;border:0">${IS.emps.map(e=>`<option ${e==IS.emp?'selected':''}>${esc(e)}</option>`).join('')}</select></span></div>${body}`;
+ $('iemp').onchange=e=>{IS.emp=e.target.value;iSave()};
+ if(tab=='list'){const up=()=>{sec._f={q:$('iq').value,from:$('ifr').value,to:$('ito').value,st:$('ist').value};const a=document.activeElement&&document.activeElement.id;iRender();if(a&&$(a)){$(a).focus();if(a=='iq')$(a).setSelectionRange(99,99)}};['iq','ifr','ito','ist'].forEach(x=>$(x).addEventListener(x=='iq'?'input':'change',up))}}
+function iTab(t){$('v'+IVI).dataset.tab=t;iRender()}
+function iSaveSeller(){['name','cr','vat','addr','phone','logo'].forEach(k=>IS.seller[k]=$('is_'+k).value.trim());const e=$('is_emps').value.split(/[,،]/).map(x=>x.trim()).filter(Boolean);if(e.length)IS.emps=e;if(!IS.emps.includes(IS.emp))IS.emp=IS.emps[0];iLog('تعديل بيانات البائع','');iSave();iRender();toast('✔ تم حفظ بيانات البائع')}
+const iClose=()=>$('im').classList.remove('on');
+
+/* New invoice */
+const PRODS=(C.views[1].tables[0].rows||[]).map(r=>[String(r[0]).replace(/^\S+\s/,''),Bz(String(r[5]).replace(/[^\d.,]/g,''))]);
+function iNew(){const vt=sellerVat();
+ $('imb').innerHTML=`<h2>🧾 فاتورة جديدة</h2><datalist id="ipl">${PRODS.map(p=>`<option value="${esc(p[0])}">`).join('')}</datalist>
+ <div class="i3 ifl" style="display:grid"><div><label>اسم العميل *</label><input id="ic_n" style="width:100%"></div><div><label>الجوال *</label><input id="ic_p" style="width:100%" inputmode="tel"></div><div><label>الرقم الضريبي للعميل (اختياري)</label><input id="ic_v" style="width:100%"></div></div>
+ <table class="ilines"><thead><tr><th style="width:38%">المنتج</th><th>الكمية</th><th>سعر الوحدة (ر.ع)</th><th>الخصم (ر.ع)</th><th>الإجمالي</th><th></th></tr></thead><tbody id="ilb"></tbody></table>
+ <div class="row" style="justify-content:space-between;align-items:center"><button class="btn s" onclick="iAddL()">+ سطر</button>
+ <label style="display:flex;gap:6px;align-items:center;margin:0;font-size:13px;color:var(--tx)">${vt?`<input type="checkbox" id="ivat" checked style="width:auto" onchange="iCalc()"> ضريبة القيمة المضافة 5%`:`<span class="tag y">غير خاضع للضريبة</span><input type="checkbox" id="ivat" hidden>`}</label></div>
+ <div class="itot" id="itot"></div>
+ <div class="i3 ifl" style="display:grid;margin-top:10px"><div><label>طريقة الدفع</label><select id="ipm" style="width:100%">${Object.entries(PM).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></div>
+ <div><label>نوع الدفع</label><select id="ipt" style="width:100%" onchange="iCalc()"><option value="full">دفع كامل</option><option value="dep">عربون والباقي عند التسليم</option><option value="inst">عربون + أقساط</option><option value="none">آجل (بدون دفعة)</option></select></div>
+ <div id="idw"><label>العربون / المبلغ المدفوع (ر.ع)</label><input id="idp" style="width:100%" value="0" oninput="iCalc()"></div>
+ <div id="inw"><label>عدد الأقساط الشهرية</label><input id="ini" type="number" min="1" max="60" value="6" style="width:100%" oninput="iCalc()"></div>
+ <div id="ifw"><label>تاريخ أول قسط</label><input id="ifd" type="date" style="width:100%"></div></div>
+ <div id="ipsum" style="color:var(--mu);font-size:12px"></div>
+ <div class="row"><button class="btn s" onclick="iClose()">إلغاء</button><button class="btn" id="iiss" onclick="iIssue()">إصدار الفاتورة ✔</button></div>`;
+ const d=new Date();d.setMonth(d.getMonth()+1);$('ifd').value=d.toISOString().slice(0,10);
+ iAddL();$('im').classList.add('on')}
+function iAddL(){$('ilb').insertAdjacentHTML('beforeend',`<tr><td><input list="ipl" class="lp" oninput="iPick(this)"></td><td><input class="lq" type="number" min="0" step="any" value="1" oninput="iCalc()"></td><td><input class="lu" value="0.000" oninput="iCalc()"></td><td><input class="ld" value="0.000" oninput="iCalc()"></td><td class="lt">0.000</td><td><button class="btn s xs" onclick="this.closest('tr').remove();iCalc()">✕</button></td></tr>`);iCalc()}
+function iPick(el){const p=PRODS.find(x=>x[0]==el.value);if(p){el.closest('tr').querySelector('.lu').value=OM(p[1]).replace(/,/g,'')}iCalc()}
+function iRead(){return[...$('ilb').querySelectorAll('tr')].map(r=>({p:r.querySelector('.lp').value.trim(),q:parseFloat(r.querySelector('.lq').value)||0,u:Bz(r.querySelector('.lu').value),d:Bz(r.querySelector('.ld').value)}))}
+function iCalc(){if(!$('ilb'))return;const vOn=sellerVat()&&$('ivat').checked,c=calc(iRead(),vOn);
+ [...$('ilb').querySelectorAll('tr')].forEach((r,i)=>r.querySelector('.lt').textContent=OM(c.lines[i].total));
+ const t=c.t;$('itot').innerHTML=`<div><span>المجموع قبل الخصم</span><b>${OMR(t.sub)}</b></div><div><span>إجمالي الخصم</span><b>${OMR(t.disc)}</b></div><div><span>المبلغ الخاضع للضريبة</span><b>${OMR(t.taxable)}</b></div><div><span>${vOn?'ضريبة القيمة المضافة 5%':'الضريبة'}</span><b>${vOn?OMR(t.vat):'غير خاضع للضريبة'}</b></div><div class="gr"><span>الإجمالي المستحق</span><b id="igr">${OMR(t.grand)}</b></div>`;
+ const pt=$('ipt').value;if(pt=='full')$('idp').value=OM(t.grand).replace(/,/g,'');$('idp').disabled=pt=='full'||pt=='none';if(pt=='none')$('idp').value='0';
+ $('inw').style.display=$('ifw').style.display=pt=='inst'?'':'none';
+ const dp=Bz($('idp').value),rem=t.grand-dp;$('ipsum').textContent=pt=='inst'&&rem>0?`المتبقي ${OMR(rem)} على ${+$('ini').value||1} أقساط ≈ ${OMR(Math.floor(rem/(+$('ini').value||1)))} شهريًا`:rem>0?`المتبقي على العميل: ${OMR(rem)}`:''}
+function iIssue(){const n=$('ic_n').value.trim(),ph=$('ic_p').value.trim(),lines=iRead().filter(l=>l.p&&l.q>0);
+ if(!n||!ph)return toast('⚠️ اكتب اسم العميل وجواله');if(!lines.length)return toast('⚠️ أضف منتجًا واحدًا على الأقل');
+ if(lines.some(l=>l.u<=0))return toast('⚠️ سعر الوحدة لازم يكون أكبر من صفر');
+ const vOn=sellerVat()&&$('ivat').checked,c=calc(lines,vOn);if(c.lines.some(l=>l.d>l.gross)||lines.some(l=>l.d>Math.round(l.q*l.u)))return toast('⚠️ الخصم أكبر من قيمة السطر');
+ const pt=$('ipt').value,pm=$('ipm').value;let dp=pt=='full'?c.t.grand:pt=='none'?0:Bz($('idp').value);if(dp<0||dp>c.t.grand)return toast('⚠️ المبلغ المدفوع غير صحيح');
+ const now=new Date(),inv={no:nextNo('INV',now.getFullYear()),type:'INV',date:now.toISOString(),emp:IS.emp,seller:{...IS.seller},cust:{name:n,phone:ph,vat:$('ic_v').value.trim()},vatOn:vOn,lines:c.lines,t:c.t,plan:{type:pt,method:pm},payments:[]};
+ if(pt=='inst'){const k=Math.max(1,Math.min(60,+$('ini').value||1)),rem=c.t.grand-dp,base=Math.floor(rem/k),fd=new Date($('ifd').value||now);inv.plan.sched=[...Array(k)].map((_,i)=>{const d=new Date(fd);d.setMonth(d.getMonth()+i);return{due:d.toISOString().slice(0,10),amt:i==k-1?rem-base*(k-1):base}})}
+ if(dp>0)inv.payments.push({at:inv.date,amt:dp,method:pm,emp:IS.emp,note:pt=='full'?'دفع كامل':'عربون'});
+ IS.invoices.push(inv);iLog('إصدار فاتورة '+OMR(c.t.grand),inv.no);if(!iSave()){IS.invoices.pop();return}
+ iClose();iRender();toast('✔ تم إصدار الفاتورة '+inv.no);iPrint(inv.no)}
+
+/* Payments */
+function iPay(no){const i=IS.invoices.find(x=>x.no==no);if(!i||cnOf(i))return;const rem=i.t.grand-paidOf(i);if(rem<=0)return toast('الفاتورة مدفوعة بالكامل');
+ $('imb').innerHTML=`<h2>💳 تسجيل دفعة — ${i.no}</h2><p>${esc(i.cust.name)} — المتبقي: <b id="iprem">${OMR(rem)}</b></p><div class="i3 ifl" style="display:grid"><div><label>المبلغ (ر.ع)</label><input id="ipa" value="${OM(rem).replace(/,/g,'')}" style="width:100%"></div><div><label>طريقة الدفع</label><select id="ipm2" style="width:100%">${Object.entries(PM).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></div><div><label>ملاحظة</label><input id="ipn" value="قسط" style="width:100%"></div></div>
+ <table><thead><tr><th>التاريخ</th><th>المبلغ</th><th>الطريقة</th><th>الموظف</th></tr></thead><tbody>${i.payments.map(p=>`<tr><td>${fdt(p.at)}</td><td>${OMR(p.amt)}</td><td>${PM[p.method]}</td><td>${esc(p.emp)}</td></tr>`).join('')}</tbody></table>
+ <div class="row"><button class="btn s" onclick="iClose()">إلغاء</button><button class="btn" id="ipok" onclick="iPayOk('${i.no}')">حفظ الدفعة ✔</button></div>`;$('im').classList.add('on')}
+function iPayOk(no){const i=IS.invoices.find(x=>x.no==no),a=Bz($('ipa').value),rem=i.t.grand-paidOf(i);if(a<=0||a>rem)return toast('⚠️ المبلغ لازم يكون بين 0.001 و '+OM(rem));
+ i.payments.push({at:new Date().toISOString(),amt:a,method:$('ipm2').value,emp:IS.emp,note:$('ipn').value.trim()});iLog('تسجيل دفعة '+OMR(a),no);iSave();iClose();iRender();toast('✔ تم تسجيل الدفعة — المتبقي '+OMR(rem-a))}
+
+/* Credit note */
+function iCancel(no){const i=IS.invoices.find(x=>x.no==no);if(!i||cnOf(i))return;
+ $('imb').innerHTML=`<h2>↩ إلغاء / مرتجع — ${i.no}</h2><p>الفواتير الصادرة لا تُعدّل ولا تُحذف. سيتم إصدار <b>إشعار دائن</b> بكامل قيمة الفاتورة (${OMR(i.t.grand)}) يشير للفاتورة الأصلية.</p>
+ <div class="i3 ifl" style="display:grid"><div><label>النوع</label><select id="ick" style="width:100%"><option value="cancel">إلغاء</option><option value="return">مرتجع</option></select></div><div><label>المبلغ المسترد للعميل (ر.ع)</label><input id="icr" value="${OM(paidOf(i)).replace(/,/g,'')}" style="width:100%"></div><div><label>السبب *</label><input id="icw" style="width:100%"></div></div>
+ <div class="row"><button class="btn s" onclick="iClose()">رجوع</button><button class="btn" id="icok" style="background:var(--dn)" onclick="iCancelOk('${i.no}')">إصدار إشعار دائن</button></div>`;$('im').classList.add('on')}
+function iCancelOk(no){const i=IS.invoices.find(x=>x.no==no),why=$('icw').value.trim(),rf=Bz($('icr').value);if(!why)return toast('⚠️ اكتب سبب الإلغاء');if(rf<0||rf>paidOf(i))return toast('⚠️ المبلغ المسترد أكبر من المدفوع');
+ const now=new Date(),neg=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,typeof v=='number'&&k!='q'&&k!='u'?-v:v]));
+ const cn={no:nextNo('CN',now.getFullYear()),type:'CN',ref:i.no,refDate:i.date,kind:$('ick').value,reason:why,date:now.toISOString(),emp:IS.emp,seller:{...i.seller},cust:{...i.cust},vatOn:i.vatOn,lines:i.lines.map(neg),t:neg(i.t),refund:rf,payments:[]};
+ IS.notes.push(cn);iLog('إشعار دائن ('+(cn.kind=='return'?'مرتجع':'إلغاء')+') للفاتورة '+i.no,cn.no);iSave();iClose();iRender();toast('✔ تم إصدار '+cn.no)}
+
+/* QR payload: TLV (1 seller,2 VAT no,3 timestamp,4 total,5 VAT) base64 — same structure used by GCC e-invoicing QR */
+function qrText(d){const s=[d.seller.name,d.seller.vat||'',d.date,OM(d.t.grand).replace(/,/g,''),OM(d.t.vat).replace(/,/g,'')],out=[];
+ s.forEach((v,k)=>{const b=[...new TextEncoder().encode(v)];out.push(k+1,b.length,...b)});let bin='';out.forEach(b=>bin+=String.fromCharCode(b));return btoa(bin)}
+const findDoc=no=>IS.invoices.find(x=>x.no==no)||IS.notes.find(x=>x.no==no);
+function iPrint(no){const d=findDoc(no);if(!d)return;const cn=d.type=='CN',s=d.seller,vt=!!(s.vat||'').trim(),paid=paidOf(d),inv=cn?IS.invoices.find(x=>x.no==d.ref):d,ccn=!cn&&cnOf(d);
+ const title=cn?['إشعار دائن','Credit Note']:vt?['فاتورة ضريبية','Tax Invoice']:['فاتورة','Invoice'];
+ $('pv').innerHTML=`<div class="pbar"><button class="btn" onclick="print()">🖨️ طباعة A4</button><button class="btn" id="ipdf" onclick="iPDF('${d.no}')">⬇ تحميل PDF</button><button class="btn s" onclick="iJSON('${d.no}')">{ } JSON (UBL)</button>${!cn&&!ccn&&paid<d.t.grand?`<button class="btn s" onclick="pv.classList.remove('on');iPay('${d.no}')">+ دفعة</button>`:''}<button class="btn s" onclick="pv.classList.remove('on')">إغلاق ✕</button></div>
+ <div class="a4"><div class="hd"><div style="display:flex;gap:12px;align-items:center"><div class="lg">${esc(s.logo)}</div><div><b style="font-size:16px">${esc(s.name)}</b><div class="en">${esc(s.addr)} · ${esc(s.phone)}</div><div class="en">س.ت / CR: ${esc(s.cr)} · ${vt?'الرقم الضريبي / VATIN: '+esc(s.vat):'غير خاضع للضريبة / Not VAT registered'}</div></div></div>
+ <div style="text-align:left"><h1>${title[0]}</h1><div class="en">${title[1]}</div>${ccn?`<div class="stamp" style="margin-top:6px">ملغاة — ${ccn.no}</div>`:''}</div></div>
+ <div class="meta"><div><b>رقم ${cn?'الإشعار':'الفاتورة'} / No.:</b> ${d.no}<br><b>التاريخ والوقت / Date:</b> ${fdt(d.date)}<br><b>الموظف / Issued by:</b> ${esc(d.emp)}${cn?`<br><b>الفاتورة الأصلية / Original:</b> ${d.ref} (${fdt(d.refDate)})<br><b>السبب / Reason:</b> ${d.kind=='return'?'مرتجع':'إلغاء'} — ${esc(d.reason)}`:''}</div>
+ <div><b>العميل / Customer:</b> ${esc(d.cust.name)}<br><b>الجوال / Phone:</b> ${esc(d.cust.phone)}<br><b>الرقم الضريبي للعميل / Customer VATIN:</b> ${esc(d.cust.vat)||'—'}${!cn?`<br><b>الدفع / Payment:</b> ${PM[d.plan.method]} — ${{full:'دفع كامل',dep:'عربون',inst:'أقساط',none:'آجل'}[d.plan.type]}`:''}</div></div>
+ <table><thead><tr><th>#</th><th>الوصف / Item</th><th>الكمية / Qty</th><th>سعر الوحدة / Unit</th><th>الإجمالي / Gross</th><th>الخصم / Disc.</th><th>الخاضع / Taxable</th><th>الضريبة ${vt&&d.vatOn?'5%':''} / VAT</th><th>المجموع / Total</th></tr></thead><tbody>
+ ${d.lines.map((l,k)=>`<tr><td>${k+1}</td><td>${esc(l.p)}</td><td>${l.q}</td><td>${OM(l.u)}</td><td>${OM(l.gross)}</td><td>${OM(l.d)}</td><td>${OM(l.net)}</td><td>${d.vatOn?OM(l.vat):'—'}</td><td><b>${OM(l.total)}</b></td></tr>`).join('')}</tbody></table>
+ <div class="ft"><div><div id="iqr">${QR.svg(qrText(d),130)}</div><div class="en" style="margin-top:4px">امسح للتحقق / Scan to verify</div></div>
+ ${!cn?`<div style="flex:1"><b>المدفوعات / Payments</b><table><tbody>${d.payments.map(p=>`<tr><td>${fdt(p.at)}</td><td>${PM[p.method]}</td><td>${esc(p.note)}</td><td>${OMR(p.amt)}</td></tr>`).join('')||'<tr><td>—</td></tr>'}</tbody></table>
+ ${d.plan.sched?`<b style="display:block;margin-top:6px">جدول الأقساط / Installments</b><table><tbody>${d.plan.sched.map((x,k)=>`<tr><td>${k+1}</td><td>${x.due}</td><td>${OMR(x.amt)}</td></tr>`).join('')}</tbody></table>`:''}</div>`:`<div style="flex:1"><b>المسترد للعميل / Refunded:</b> ${OMR(d.refund)}</div>`}
+ <div class="itot"><div><span>المجموع / Subtotal</span><b>${OMR(d.t.sub)}</b></div><div><span>الخصم / Discount</span><b>${OMR(d.t.disc)}</b></div><div><span>الخاضع للضريبة / Taxable</span><b>${OMR(d.t.taxable)}</b></div><div><span>ضريبة القيمة المضافة 5% / VAT</span><b>${vt&&d.vatOn?OMR(d.t.vat):vt?'0.000 ر.ع (بدون ضريبة)':'غير خاضع للضريبة'}</b></div><div class="gr"><span>الإجمالي / Total</span><b>${OMR(d.t.grand)}</b></div>
+ ${!cn?`<div><span>المدفوع / Paid</span><b>${OMR(paid)}</b></div><div><span>المتبقي / Balance</span><b style="color:var(--dn)">${OMR(ccn?0:d.t.grand-paid)}</b></div>`:''}</div></div>
+ <div class="note">جميع المبالغ بالريال العماني (ر.ع) بثلاث خانات عشرية · All amounts in Omani Rial (OMR, 3 decimals).${vt&&d.vatOn?' ضريبة القيمة المضافة 5% وفق قانون ضريبة القيمة المضافة في سلطنة عمان.':''}<br>هذا المستند صادر إلكترونيًا من نظام AN — لا يُعدّل بعد الإصدار. · Electronically issued; cannot be altered after issue.</div></div>`;
+ $('pv').classList.add('on')}
+
+/* PDF download (html2pdf.js from cdnjs, loaded on demand; renders via canvas so Arabic shaping/RTL is kept) */
+let h2pP=null;const h2p=()=>h2pP||(h2pP=new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';sc.onload=()=>ok(window.html2pdf);sc.onerror=()=>{h2pP=null;no()};document.head.appendChild(sc)}));
+async function iPDF(no){const b=$('ipdf');b.disabled=true;b.textContent='⏳ جاري التحضير...';let w;
+ try{const H=await h2p();w=document.createElement('div');w.style.cssText='position:absolute;left:0;top:0;width:794px;background:#fff;z-index:-1;pointer-events:none';w.dir='rtl';
+  const c=document.querySelector('#pv .a4').cloneNode(true);c.classList.add('pdf');
+  /* html2canvas mis-places mixed Arabic/Latin runs: isolate each script run in its own inline-block */
+  const tw=document.createTreeWalker(c,NodeFilter.SHOW_TEXT),tn=[];while(tw.nextNode())if(tw.currentNode.nodeValue.trim())tn.push(tw.currentNode);
+  tn.forEach(t=>{const parts=t.nodeValue.match(/[\u0600-\u06FF][\u0600-\u06FF\s،.]*|[^\u0600-\u06FF]+/g)||[];if(parts.length<2&&!/[\u0600-\u06FF]/.test(t.nodeValue))return;const f=document.createDocumentFragment();
+   parts.forEach(p=>{const sp=document.createElement('span');sp.textContent=p.replace(/ /g,'\u00A0');sp.style.cssText='display:inline-block;white-space:pre;unicode-bidi:isolate;margin:0 .14em';sp.dir=/[\u0600-\u06FF]/.test(p)?'rtl':'ltr';f.appendChild(sp)});t.replaceWith(f)});w.appendChild(c);document.body.appendChild(w);
+  if(document.fonts&&document.fonts.ready)await document.fonts.ready;
+  await H().set({margin:0,filename:no+'.pdf',image:{type:'jpeg',quality:.96},html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff',windowWidth:794,scrollX:0,scrollY:-window.scrollY,x:0,y:0},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy']}}).from(c).save();
+  iLog('تحميل PDF',no);iSave();toast('✔ تم تحميل '+no+'.pdf')}
+ catch(e){toast('⚠️ تعذر إنشاء PDF — تأكد من الاتصال بالإنترنت')}
+ finally{w&&w.remove();b.disabled=false;b.textContent='⬇ تحميل PDF'}}
+
+/* Exports */
+function dl(name,data,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+function iCSV(){const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"',H=['Number','Type','Ref','Date','Employee','Customer','Phone','Customer VAT','Subtotal','Discount','Taxable','VAT','Total','Paid','Balance','Status'];
+ const R=[...IS.invoices,...IS.notes].sort((a,b)=>a.date<b.date?-1:1).map(d=>{const cn=d.type=='CN',p=cn?0:paidOf(d);return[d.no,d.type,d.ref||'',fdt(d.date),d.emp,d.cust.name,d.cust.phone,d.cust.vat,OM(d.t.sub),OM(d.t.disc),OM(d.t.taxable),OM(d.t.vat),OM(d.t.grand),OM(p),OM(cn||cnOf(d)?0:d.t.grand-p),cn?'credit note':stOf(d)].map(x=>q(String(x).replace(/,(?=\d{3})/g,'')))});
+ dl('AN-invoices-'+new Date().toISOString().slice(0,10)+'.csv','﻿'+[H.map(q),...R].map(r=>r.join(',')).join('\r\n'),'text/csv;charset=utf-8');iLog('تصدير Excel','');iSave()}
+function ubl(d){const a=b=>+(b/1000).toFixed(3),s=d.seller;return{UBLVersionID:'2.1',CustomizationID:'OM-Fawtara-ready (draft)',ID:d.no,UUID:d.no,IssueDate:d.date.slice(0,10),IssueTime:d.date.slice(11,19),InvoiceTypeCode:d.type=='CN'?'381':'388',DocumentCurrencyCode:'OMR',TaxCurrencyCode:'OMR',
+ BillingReference:d.ref?{InvoiceDocumentReference:{ID:d.ref,IssueDate:d.refDate.slice(0,10)}}:undefined,Note:d.reason,
+ AccountingSupplierParty:{Party:{PartyName:{Name:s.name},PartyLegalEntity:{RegistrationName:s.name,CompanyID:s.cr,CompanyIDSchemeID:'CR'},PartyTaxScheme:{CompanyID:s.vat||null,TaxScheme:{ID:'VAT'}},PostalAddress:{StreetName:s.addr,Country:{IdentificationCode:'OM'}},Contact:{Telephone:s.phone}}},
+ AccountingCustomerParty:{Party:{PartyName:{Name:d.cust.name},PartyTaxScheme:{CompanyID:d.cust.vat||null,TaxScheme:{ID:'VAT'}},Contact:{Telephone:d.cust.phone}}},
+ PaymentMeans:d.plan?{PaymentMeansCode:{cash:'10',card:'48',transfer:'30'}[d.plan.method],InstructionNote:d.plan.type}:undefined,
+ PrepaidPayment:(d.payments||[]).map(p=>({PaidAmount:a(p.amt),PaidDate:p.at.slice(0,10),PaymentMeansCode:{cash:'10',card:'48',transfer:'30'}[p.method]})),
+ AllowanceCharge:{ChargeIndicator:false,Amount:a(d.t.disc)},
+ TaxTotal:{TaxAmount:a(d.t.vat),TaxSubtotal:{TaxableAmount:a(d.t.taxable),TaxAmount:a(d.t.vat),TaxCategory:{ID:d.vatOn?'S':'O',Percent:d.vatOn?VAT_RATE:0,TaxScheme:{ID:'VAT'},TaxExemptionReason:d.vatOn?undefined:((s.vat||'').trim()?'VAT not applied on this invoice':'Not VAT registered / غير خاضع للضريبة')}}},
+ LegalMonetaryTotal:{LineExtensionAmount:a(d.t.taxable),AllowanceTotalAmount:a(d.t.disc),TaxExclusiveAmount:a(d.t.taxable),TaxInclusiveAmount:a(d.t.grand),PrepaidAmount:a(paidOf(d)),PayableAmount:a(d.t.grand-(d.type=='CN'?0:paidOf(d)))},
+ InvoiceLine:d.lines.map((l,k)=>({ID:k+1,InvoicedQuantity:l.q,LineExtensionAmount:a(l.net),AllowanceCharge:{ChargeIndicator:false,Amount:a(l.d)},TaxTotal:{TaxAmount:a(l.vat),RoundingAmount:a(l.total)},Item:{Name:l.p,ClassifiedTaxCategory:{ID:d.vatOn?'S':'O',Percent:d.vatOn?VAT_RATE:0}},Price:{PriceAmount:a(l.u)}})),
+ QRCode:qrText(d),IssuedBy:d.emp}}
+function iJSON(no){const d=findDoc(no);if(d)dl(no+'.json',JSON.stringify(ubl(d),null,2),'application/json')}
+function iBackup(){dl('AN-invoices-backup-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(IS,null,2),'application/json');iLog('نسخة احتياطية','');iSave()}
+$('irf').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const s=JSON.parse(r.result);if(!Array.isArray(s.invoices)||!Array.isArray(s.notes)||!s.seq)throw 0;
+ if(!confirm('استرجاع النسخة سيستبدل الفواتير الحالية ('+IS.invoices.length+') بـ ('+s.invoices.length+'). متابعة؟'))return;IS=Object.assign(IDEF(),s);iLog('استرجاع نسخة احتياطية',f.name);iSave();iRender();toast('✔ تم الاسترجاع')}catch(x){toast('⚠️ ملف غير صالح')}};r.readAsText(f);e.target.value=''};
+
+/* Mount as a new nav item following the existing pattern */
+iLoad();
+$('nav').insertAdjacentHTML('beforeend',`<button data-i="${IVI}"><i>🧾</i>الفواتير</button>`);
+$('views').insertAdjacentHTML('beforeend',`<section class="view" id="v${IVI}"></section>`);
+iRender();
+document.addEventListener('keydown',e=>{if(e.key=='Escape'){iClose();$('pv').classList.remove('on')}});
 </script></body></html>
